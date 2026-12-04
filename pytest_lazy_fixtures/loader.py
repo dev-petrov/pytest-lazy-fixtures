@@ -20,9 +20,17 @@ class LazyFixtureLoader:
             self.lazy_fixture_loaded = True
             return value.load_fixture(self.request)
         if type(value) is dict:
+            lazy_fixture_loaded = self.lazy_fixture_loaded
+            self.lazy_fixture_loaded = False
             new_value = {self.load_lazy_fixtures(key): self.load_lazy_fixtures(val) for key, val in value.items()}
-            return new_value if self.lazy_fixture_loaded else value
+            container_loaded = self.lazy_fixture_loaded
+            self.lazy_fixture_loaded = lazy_fixture_loaded or container_loaded
+            return new_value if container_loaded else value
         if type(value) in (list, set, tuple):
+            lazy_fixture_loaded = self.lazy_fixture_loaded
+            self.lazy_fixture_loaded = False
             new_value = type(value)(self.load_lazy_fixtures(val) for val in value)
-            return new_value if self.lazy_fixture_loaded else value
+            container_loaded = self.lazy_fixture_loaded
+            self.lazy_fixture_loaded = lazy_fixture_loaded or container_loaded
+            return new_value if container_loaded else value
         return value

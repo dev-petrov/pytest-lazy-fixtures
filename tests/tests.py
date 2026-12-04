@@ -232,6 +232,44 @@ def test_is_set(value_for_is_test):
     assert value_for_is_test is expected_set
 
 
+repeated_lazy_container = [lf("one")]
+nested_lazy_container = [
+    [lf("one"), expected_dict],
+    [lf("two"), expected_list],
+    [lf("one"), expected_tuple],
+    {"nested": [lf("one"), expected_dict, lf("two")]},
+    {lf("one"): expected_dict},
+    expected_dict,
+    repeated_lazy_container,
+    repeated_lazy_container,
+]
+
+
+@pytest.mark.parametrize("value", [nested_lazy_container])
+def test_lazy_fixture_container_state_preserves_identity(value):
+    assert value is not nested_lazy_container
+    assert value == [
+        [1, expected_dict],
+        [2, expected_list],
+        [1, expected_tuple],
+        {"nested": [1, expected_dict, 2]},
+        {1: expected_dict},
+        expected_dict,
+        [1],
+        [1],
+    ]
+    assert value[0] is not nested_lazy_container[0]
+    assert value[3] is not nested_lazy_container[3]
+    assert value[3]["nested"] is not nested_lazy_container[3]["nested"]
+    assert value[4] is not nested_lazy_container[4]
+    assert value[0][1] is value[3]["nested"][1] is value[4][1] is value[5] is expected_dict
+    assert value[6] is not value[7]
+    assert value[6] is not repeated_lazy_container
+    assert value[7] is not repeated_lazy_container
+    assert value[1][1] is expected_list
+    assert value[2][1] is expected_tuple
+
+
 @pytest.fixture
 def data():
     return []
