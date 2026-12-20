@@ -26,12 +26,13 @@ def _copy_metafunc(metafunc):
 def _normalize_call(callspec, metafunc, used_keys: set[str] | None):
     fm = metafunc.config.pluginmanager.get_plugin("funcmanage")
 
-    used_keys = used_keys or set()
+    # A key that holds a plain value in one callspec may be lazy in the next.
+    used_keys = set(used_keys or ())
     params = callspec.params.copy() if pytest.version_tuple >= (8, 0, 0) else {**callspec.params, **callspec.funcargs}
-    valtype_keys = params.keys() - used_keys
 
-    for arg in valtype_keys:
-        value = params[arg]
+    for arg, value in params.items():
+        if arg in used_keys:
+            continue
         fixturenames_closure, arg2fixturedefs = get_fixturenames_closure_and_arg2fixturedefs(
             fm, metafunc.definition.parent, value
         )
