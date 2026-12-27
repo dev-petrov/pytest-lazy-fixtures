@@ -43,3 +43,19 @@ def test_inject_first_param_explicit_second_implicit(foo):
 @pytest.mark.parametrize("foo", [lfc(lambda one=42: str(one))])
 def test_defaults_prevent_implicit_injection(foo):
     assert foo == "42"
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        lfc(lambda one, two, /, *, three: (one, two, three)),
+        lfc(lambda three, two, /, *, one: (three, two, one), lf("one"), one=lf("three")),
+    ],
+)
+def test_inject_positional_only_parameters(result):
+    assert result == (1, 2, 3)
+
+
+@pytest.mark.parametrize("result", [lfc(lambda one, two=42, /: (one, two))])
+def test_positional_only_default_prevents_injection(result):
+    assert result == (1, 42)

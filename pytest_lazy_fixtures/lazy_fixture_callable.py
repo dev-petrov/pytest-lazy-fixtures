@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from inspect import isfunction
+from inspect import Parameter, isfunction
 from typing import TYPE_CHECKING, Callable
 
 from ._compat import signature
@@ -12,32 +12,29 @@ if TYPE_CHECKING:
 
 def _fill_unbound_params(
     func: Callable[..., object], args: tuple[object, ...], kwargs: dict[str, object]
-) -> dict[str, object]:
-    """Analyze a callable's signature and bind lazy fixtures to unbound parameters.
-
-    This function takes a callable and its provided arguments, examines the callable's
-    signature, and returns a dictionary that maps any unbound parameter names to their
-    corresponding lazy fixtures.
-
-    Only parameters that are not already bound through the provided args/kwargs will
-    get mapped to lazy fixtures. Any parameters that have existing values provided
-    maintain those values.
-    """
-
+) -> tuple[tuple[object, ...], dict[str, object]]:
+    """Fill required parameters with lazy fixtures, respecting positional-only arguments."""
     try:
         sig = signature(func)
     except (ValueError, TypeError):
         # Cowardly refuse to figure out the missing params
-        return {}
+        return args, kwargs
 
     bound = sig.bind_partial(*args, **kwargs)
 
     # Apply the defaults arguments, as we don't want to override them.
     bound.apply_defaults()
 
-    unbound = [name for name in sig.parameters if name not in bound.arguments]
+    positional = []
+    for name, param in sig.parameters.items():
+        if name in bound.arguments:
+            continue
+        if param.kind is Parameter.POSITIONAL_ONLY:
+            positional.append(LazyFixtureWrapper(name))
+        else:
+            kwargs[name] = LazyFixtureWrapper(name)
 
-    return {unbound_param: LazyFixtureWrapper(unbound_param) for unbound_param in unbound}
+    return (*args, *positional), kwargs
 
 
 class LazyFixtureCallableWrapper(LazyFixtureWrapper):
@@ -54,9 +51,7 @@ class LazyFixtureCallableWrapper(LazyFixtureWrapper):
             self.name = (
                 callable_or_name.__name__ if isfunction(callable_or_name) else callable_or_name.__class__.__name__
             )
-            # If we have a direct callable, analyze its signature and pre-fill
-            # any unbound parameters with lf(param_name).
-            self.kwargs.update(_fill_unbound_params(self._func, self.args, self.kwargs))
+            self.args, self.kwargs = _fill_unbound_params(self._func, args, kwargs)
         else:
             self.name = callable_or_name
             self._func = None
